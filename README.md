@@ -5,7 +5,7 @@ Entry for make.fun bounty **"Sum up 5 December's world news in one image"**
 
 - Reward: **$100, 50 places** — 1st $20, 2nd $12, 3rd $6, 4th–10th $2 each, 11th–50th $1.20 each.
 - Deadline: **Mon 7 Dec 2026, 12:00 AM UTC** (08:00 CST).
-- Status: **NOT submitted yet.** v3 restyles v2 in Apple style. Files are prepared locally only. No wallet linked, no GitHub repo created, nothing submitted to make.fun.
+- Status: **NOT submitted yet.** v3 restyles v2 in Apple style. GitHub repo created: https://github.com/songdr1/news-image-20261205. No wallet linked, nothing submitted to make.fun.
 
 ## What changed in v3 (Apple style)
 
@@ -97,9 +97,9 @@ blue-tint card · sources footer.
 ## Submission (NOT done yet)
 
 To submit, the owner still has to, after confirming this entry:
-1. Create a public GitHub repo (own account, created after the bounty
-   opened, OSI licence — MIT `LICENSE` is included in this folder),
-   with `main.py` at its root.
+1. Public GitHub repo created: https://github.com/songdr1/news-image-20261205
+   (own account, created after the bounty opened, OSI licence — MIT
+   `LICENSE` is included in this folder), with `main.py` at its root.
 2. Attach the AI coding-agent transcripts of the sessions that built it.
 3. Link a Solana wallet for the USDC payout (payout only; the wallet is
    not needed to build or test the program).
