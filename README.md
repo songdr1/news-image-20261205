@@ -1,11 +1,15 @@
 # Sum up 5 December's world news in one image — v3 (Apple style)
 
+[![make.fun · news-image-20261205](https://make.fun/badge/news-image-20261205.svg)](https://make.fun/bounty/news-image-20261205?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261205)
+[![rank](https://make.fun/badge/news-image-20261205/songdr1/news-image-20261205/rank.svg)](https://make.fun/bounty/news-image-20261205/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261205)
+[![reward](https://make.fun/badge/news-image-20261205/songdr1/news-image-20261205/reward.svg)](https://make.fun/bounty/news-image-20261205?utm_source=github&utm_medium=readme&utm_campaign=news-image-20261205)
+
 Entry for make.fun bounty **"Sum up 5 December's world news in one image"**
 — https://make.fun/bounty/news-image-20261205
 
 - Reward: **$100, 50 places** — 1st $20, 2nd $12, 3rd $6, 4th–10th $2 each, 11th–50th $1.20 each.
 - Deadline: **Mon 7 Dec 2026, 12:00 AM UTC** (08:00 CST).
-- Status: **NOT submitted yet.** v3 restyles v2 in Apple style. GitHub repo created: https://github.com/songdr1/news-image-20261205. No wallet linked, nothing submitted to make.fun.
+- Status: **NOT submitted yet.** v3 restyles v2 in Apple style. GitHub repo created: https://github.com/songdr1/news-image-20261205. Wallet linked, GitHub linked, transcripts ready; first submit attempt was refused only for missing make.fun badges in this README and repo About, now fixed here.
 
 ## What changed in v3 (Apple style)
 
