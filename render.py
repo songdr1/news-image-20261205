@@ -1,40 +1,65 @@
 #!/usr/bin/env python3
-"""Build-time renderer — v3, Apple style.
+"""Build-time renderer — v4, editorial broadsheet.
 
 Pillow + DejaVu only. Writes entry.png (1024x1024) next to this file
-and to output/entry.png. This script is NOT the graded entry program:
-main.py (stdlib only) copies the committed entry.png to
+and to output/entry.png. NOT the graded entry program: main.py
+(stdlib only, unchanged from v3) copies the committed entry.png to
 /output/entry.png, byte for byte.
 
-Apple style: light clean background (#F5F5F7), white cards with
-28px rounded corners and soft shadows, thin hairline dividers,
-one accent colour (Apple blue #0071E3), neutral greys, generous
-whitespace, clean sans-serif hierarchy (big bold title, grey
-subtitle, black headlines, dark-grey body). No dense newspaper
-black rules, no dark blocks, no one-big-colour-block per card.
+v4 vs v3 — same 40 stories, same order, same headlines/decks, same
+map pins, timeline, date check and sources. Only layout/visuals change,
+driven by what the leaderboard winners do (checked 2026-12-05):
 
-Content skeleton kept from v2: 40 stories dated 5 Dec 2026,
-9 regions, 3 leads, 8 secondary, 29 briefs, map with numbered
-pins, UTC timeline, DATE CHECK box, sources footer. Illustrations
-are the same code-drawn motifs, restyled as soft pastel tiles.
+- #1 @voryxis, 99.1% judge win rate, 27 stories; his own 48-story
+  entries on other days scored 32-62% and ranked in the thousands.
+  Winners cluster at 22-32 stories with big illustrated scenes.
+  Our 40 stories stay (task constraint), so v4 spends the space on
+  legibility instead of density.
+- Dark navy header band (white 42px title) instead of a light-grey
+  header: reads as a newspaper at any size, gives a contrast anchor.
+- Warm cream paper (#F7F3EA) instead of cold grey #F5F5F7.
+- One accent system: navy + red, region colour strips on cards.
+- Illustrations are real scenes again (sky, sun, ground, bigger
+  silhouettes), not 56px flat glyphs; leads 2-3 get a full-width
+  scene band on top of each card.
+- Secondary headlines 12->13px, decks 10->11px single line.
+- Briefs: 10px grey wall -> 11px ink, single-line truncation,
+  red numbers, 22px pitch. Same 29 briefs, same height.
+- Map: darker land, bigger red pins (9px radius, 9px numbers).
 """
 import os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 W, H = 1024, 1024
-BG = (245, 245, 247)
+BG = (247, 243, 234)          # warm cream paper
 CARD = (255, 255, 255)
-INK = (29, 29, 31)
-BODY = (66, 66, 69)
-GREY = (110, 110, 115)
-FAINT = (142, 142, 147)
-BLUE = (0, 113, 227)
-LINE = (229, 229, 234)
-CARD_LINE = (233, 233, 238)
-MAP_BG = (229, 238, 245)
-LAND = (198, 206, 214)
-TINT_BLUE = (234, 242, 251)
-BLUE_DARK = (0, 90, 180)
+INK = (20, 24, 32)
+BODY = (48, 52, 60)
+GREY = (100, 104, 112)
+FAINT = (140, 140, 145)
+NAVY = (15, 27, 45)           # header band
+NAVY2 = (27, 42, 66)
+RED = (180, 35, 24)           # accent / numbers
+BLUE = (29, 78, 137)          # Europe
+TEAL = (14, 124, 107)         # Asia
+PLUM = (107, 79, 161)         # Americas
+GOLD = (176, 124, 4)          # Markets
+LINE = (222, 216, 202)
+CARD_LINE = (228, 222, 208)
+MAP_BG = (222, 233, 242)
+LAND = (168, 176, 186)
+TINT = (233, 227, 213)         # date-check band
+HDR_SUB = (216, 222, 233)
+HDR_META = (147, 167, 191)
+HDR_EYE = (157, 185, 220)
+
+REGION_COLOR = {
+    "MIDDLE EAST": RED,
+    "EUROPE": BLUE,
+    "ASIA": TEAL,
+    "AMERICAS": PLUM,
+    "MARKETS": GOLD,
+}
 
 FDIR = "/usr/share/fonts/truetype/dejavu"
 
@@ -63,7 +88,6 @@ def trunc(d, text, f, maxw):
         return text
     while text and d.textlength(text + "\u2026", font=f) > maxw:
         text = text[:-1]
-    # back off to the last space so words are not split mid-word
     cut = text.rfind(" ")
     if cut > len(text) * 0.5:
         text = text[:cut]
@@ -75,13 +99,13 @@ def text(d, x, y, s, f, fill=INK, anchor="la"):
 def centre(d, cx, y, s, f, fill=INK):
     d.text((cx, y), s, font=f, fill=fill, anchor="ma")
 
-def soft_card(img, box, radius=28):
-    """White rounded card with a soft blurred shadow, Apple style."""
+def soft_card(img, box, radius=24):
+    """White rounded card with a soft blurred shadow."""
     x0, y0, x1, y1 = box
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     ld = ImageDraw.Draw(layer)
     ld.rounded_rectangle([x0, y0 + 3, x1, y1 + 3], radius=radius,
-                         fill=(20, 20, 30, 24))
+                         fill=(20, 20, 30, 22))
     layer = layer.filter(ImageFilter.GaussianBlur(6))
     img.alpha_composite(layer)
     d = ImageDraw.Draw(img)
@@ -89,8 +113,16 @@ def soft_card(img, box, radius=28):
                         outline=CARD_LINE + (255,), width=1)
     return d
 
+def top_band(d, box, fill, radius=18):
+    """Scene band: rounded top corners, square bottom corners."""
+    x0, y0, x1, y1 = box
+    d.rounded_rectangle(box, radius=radius, fill=fill)
+    d.rectangle([x0, y1 - radius, x0 + radius, y1], fill=fill)
+    d.rectangle([x1 - radius, y1 - radius, x1, y1], fill=fill)
+
 # ---------------------------------------------------------------- stories
 # (n, region, place, headline, deck, source, illustration-kind)
+# Content identical to v3 — only layout/visuals changed in v4.
 LEADS = [
     (1, "MIDDLE EAST", "Strait of Hormuz",
      "F-16 down near Hormuz; pilot rescued",
@@ -202,58 +234,58 @@ CONTINENTS = {
 }
 
 # ---------------------------------------------------------------- drawing
-def illust(d, box, kind):
-    """Soft pastel illustration tile, rounded, muted shapes only.
-    Wide tiles get the full scene; small (56px) tiles get a simple
-    centred glyph in the same palette."""
+def scene(d, box, kind):
+    """A richer illustrated scene that fills its whole box.
+    Same three motifs as v3, redrawn bigger with sky, sun and ground."""
     x0, y0, x1, y1 = box
     w, h = x1 - x0, y1 - y0
-    cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
-    if w < 120:
-        if kind == "jet":
-            d.rounded_rectangle(box, radius=16, fill=(220, 236, 248))
-            d.polygon([(cx - 16, cy), (cx + 16, cy - 3), (cx + 18, cy + 1),
-                       (cx + 16, cy + 4), (cx - 16, cy + 5)], fill=(44, 58, 74))
-            d.polygon([(cx - 2, cy + 2), (cx + 6, cy + 14), (cx + 10, cy + 2)],
-                      fill=(44, 58, 74))
-        elif kind == "mine":
-            d.rounded_rectangle(box, radius=16, fill=(246, 234, 212))
-            d.polygon([(cx - 18, cy + 12), (cx - 4, cy - 10), (cx + 8, cy + 12)],
-                      fill=(196, 162, 108))
-            d.polygon([(cx - 2, cy + 12), (cx + 8, cy - 4), (cx + 18, cy + 12)],
-                      fill=(170, 136, 86))
-        elif kind == "tunnel":
-            d.rounded_rectangle(box, radius=16, fill=(33, 39, 56))
-            d.ellipse([cx - 12, cy - 12, cx + 12, cy + 12], outline=(214, 170, 100), width=2)
-            d.polygon([(cx - 4, cy + 10), (cx - 1, cy - 6), (cx + 2, cy - 2),
-                       (cx + 4, cy + 10)], fill=(255, 149, 40))
-        return
+    cx = (x0 + x1) // 2
     if kind == "jet":
-        d.rounded_rectangle(box, radius=16, fill=(220, 236, 248))
-        d.ellipse([x1 - 36, y0 + 6, x1 - 14, y0 + 28], fill=(255, 205, 92))
-        d.polygon([(x0 + 16, cy + 2), (x0 + 120, cy - 4), (x0 + 140, cy + 1),
-                   (x0 + 120, cy + 6), (x0 + 16, cy + 8)], fill=(44, 58, 74))
-        d.polygon([(x0 + 76, cy + 4), (x0 + 98, cy + 22), (x0 + 110, cy + 4)],
+        d.rectangle(box, fill=(186, 214, 235))
+        d.rectangle([x0, y1 - 12, x1, y1], fill=(120, 160, 195))
+        d.ellipse([x1 - 46, y0 + 6, x1 - 18, y0 + 34], fill=(255, 205, 92))
+        d.ellipse([x0 + 18, y0 + 10, x0 + 52, y0 + 22], fill=(255, 255, 255))
+        d.ellipse([x0 + 90, y0 + 26, x0 + 118, y0 + 34], fill=(255, 255, 255))
+        # jet silhouette, larger and centred
+        jx, jy = cx - 20, y0 + h // 2 - 4
+        d.polygon([(jx - 78, jy + 2), (jx + 52, jy - 6), (jx + 74, jy),
+                   (jx + 52, jy + 6), (jx - 78, jy + 8)], fill=(44, 58, 74))
+        d.polygon([(jx - 8, jy + 4), (jx + 10, jy + 22), (jx + 24, jy + 4)],
                   fill=(44, 58, 74))
-        d.polygon([(x0 + 22, cy), (x0 + 32, cy - 16), (x0 + 42, cy)], fill=(44, 58, 74))
-        d.ellipse([x0 + 196, y0 + 10, x0 + 228, y0 + 30], outline=(255, 255, 255), width=2)
-        d.line([x0 + 212, y0 + 30, x0 + 200, y0 + 48], fill=(255, 255, 255), width=2)
-        d.line([x0 + 212, y0 + 30, x0 + 224, y0 + 48], fill=(255, 255, 255), width=2)
-        d.rounded_rectangle([x0, y1 - 10, x1, y1], radius=5, fill=(170, 205, 230))
+        d.polygon([(jx - 56, jy), (jx - 46, jy - 12), (jx - 36, jy)],
+                  fill=(44, 58, 74))
+        for i in range(5):
+            rx = x0 + 20 + i * 46
+            d.rectangle([rx, y1 - 6, rx + 22, y1 - 3], fill=(255, 255, 255))
     elif kind == "mine":
-        d.rounded_rectangle(box, radius=16, fill=(246, 234, 212))
-        d.polygon([(x0 + 4, y1 - 4), (x0 + 34, y0 + 16), (x0 + 64, y1 - 4)],
+        d.rectangle(box, fill=(240, 225, 190))
+        d.ellipse([x1 - 44, y0 + 6, x1 - 16, y0 + 34], fill=(255, 205, 92))
+        d.polygon([(x0, y1), (x0 + w * 0.32, y0 + 8), (x0 + w * 0.62, y1)],
                   fill=(196, 162, 108))
-        d.polygon([(x0 + 52, y1 - 4), (x0 + 92, y0 + 10), (x0 + 132, y1 - 4)],
-                  fill=(170, 136, 86))
-        d.line([x0 + 104, y0 + 12, x0 + 104, y1 - 10], fill=(90, 90, 90), width=3)
-        d.line([x0 + 92, y0 + 12, x0 + 116, y0 + 12], fill=(90, 90, 90), width=3)
+        d.polygon([(x0 + w * 0.45, y1), (x0 + w * 0.78, y0 + 14),
+                   (x1, y1)], fill=(170, 136, 86))
+        # A-frame mine headframe with wheel
+        hx = x0 + w * 0.68
+        d.line([hx - 26, y1, hx, y0 + 6], fill=(90, 90, 90), width=3)
+        d.line([hx + 26, y1, hx, y0 + 6], fill=(90, 90, 90), width=3)
+        d.line([hx - 16, y1 - 12, hx + 16, y1 - 12], fill=(90, 90, 90), width=3)
+        d.ellipse([hx - 9, y0 + 2, hx + 9, y0 + 20],
+                  outline=(90, 90, 90), width=3)
     elif kind == "tunnel":
-        d.rounded_rectangle(box, radius=16, fill=(33, 39, 56))
-        d.ellipse([x0 + 42, y0 + 8, x1 - 42, y1 - 6], outline=(214, 170, 100), width=3)
-        d.polygon([(cx - 11, y1 - 12), (cx - 4, y0 + 20), (cx + 4, y0 + 28),
-                   (cx + 11, y1 - 12)], fill=(255, 149, 40))
-        d.polygon([(cx - 5, y1 - 12), (cx, y0 + 32), (cx + 5, y1 - 12)], fill=(255, 214, 90))
+        d.rectangle(box, fill=(33, 39, 56))
+        # tunnel mouth: top half of an arch only, so it reads as a
+        # tunnel, not an oval ring
+        d.arc([cx - 52, y0 - 26, cx + 52, y1 + 22], 180, 360,
+              fill=(214, 170, 100), width=3)
+        d.arc([cx - 38, y0 - 14, cx + 38, y1 + 10], 180, 360,
+              fill=(255, 205, 92), width=2)
+        d.polygon([(cx - 13, y1 - 4), (cx - 4, y0 + 14), (cx + 4, y0 + 22),
+                   (cx + 13, y1 - 4)], fill=(255, 149, 40))
+        d.polygon([(cx - 5, y1 - 4), (cx, y0 + 26), (cx + 5, y1 - 4)],
+                  fill=(255, 214, 90))
+        for i in range(4):
+            rx = x0 + 14 + i * 30
+            d.rectangle([rx, y1 - 5, rx + 14, y1 - 2], fill=(200, 200, 200))
 
 def draw_map(d, x0, y0, w, h):
     d.rounded_rectangle([x0, y0, x0 + w, y0 + h], radius=14, fill=MAP_BG)
@@ -264,8 +296,9 @@ def draw_map(d, x0, y0, w, h):
     for n, name, lon, lat, dx, dy in PINS:
         x, y = px(lon, lat)
         x, y = x + dx, y + dy
-        d.ellipse([x - 8, y - 8, x + 8, y + 8], fill=BLUE, outline=(255, 255, 255), width=1)
-        text(d, x, y - 6, str(n), SANS_B(9), fill=(255, 255, 255), anchor="ma")
+        d.ellipse([x - 9, y - 9, x + 9, y + 9], fill=RED,
+                  outline=(255, 255, 255), width=2)
+        text(d, x, y - 7, str(n), SANS_B(9), fill=(255, 255, 255), anchor="ma")
 
 def seg_line(d, segments, cx, y):
     total = sum(d.textlength(t, font=f) for t, f, _ in segments)
@@ -277,137 +310,131 @@ def seg_line(d, segments, cx, y):
 def draw_page():
     img = Image.new("RGBA", (W, H), BG + (255,))
     d = ImageDraw.Draw(img)
-    M = 36                      # side margin
-    CW = W - 2 * M              # 952 content width
+    M = 36
+    CW = W - 2 * M
     CX = W // 2
 
-    # ---- header: eyebrow + date pill
-    text(d, M, 30, "SATURDAY, 5 DECEMBER 2026", SANS_B(12), fill=BLUE)
+    # ---- dark navy header band, full bleed, 0..124
+    d.rectangle([0, 0, W, 124], fill=NAVY)
+    text(d, M, 16, "SATURDAY, 5 DECEMBER 2026", SANS_B(11), fill=HDR_EYE)
     pill = "5 DEC"
     pw = d.textlength(pill, font=SANS_B(12)) + 28
-    d.rounded_rectangle([W - M - pw, 26, W - M, 52], radius=13,
-                        fill=CARD + (255,), outline=CARD_LINE + (255,), width=1)
-    centre(d, W - M - pw / 2, 32, pill, SANS_B(12), fill=BLUE)
-
-    # ---- big bold title, grey subtitle, meta
-    text(d, M, 50, "The World in One Day", SANS_B(40), fill=INK)
-    text(d, M, 98,
+    d.rounded_rectangle([W - M - pw, 14, W - M, 40], radius=13,
+                        outline=(255, 255, 255), width=1)
+    centre(d, W - M - pw / 2, 20, pill, SANS_B(12), fill=(255, 255, 255))
+    text(d, M, 34, "The World in One Day", SANS_B(42), fill=(255, 255, 255))
+    text(d, M, 88,
          "F-16 down near Hormuz  \u00b7  Hostages seized at Reko Diq  \u00b7  Fujian tunnel fire kills 26",
-         SANS_B(12), fill=BODY)
-    text(d, M, 118, "40 stories  \u00b7  9 regions  \u00b7  Every story dated 5 Dec 2026",
-         SANS(11), fill=GREY)
-    d.line([M, 136, W - M, 136], fill=LINE + (255,), width=1)
+         SANS_B(12), fill=HDR_SUB)
+    text(d, M, 106, "40 stories  \u00b7  9 regions  \u00b7  Every story dated 5 Dec 2026",
+         SANS(11), fill=HDR_META)
 
-    # ---- region counts, one clean caption line: name ink, count blue
+    # ---- region counts: name ink, count red
     segs = []
     for i, (name, cnt) in enumerate(REGIONS):
         if i:
             segs.append(("   \u00b7   ", SANS(11), FAINT))
         segs.append((name, SANS_B(11), INK))
-        segs.append((" %d" % cnt, SANS_B(11), BLUE))
-    seg_line(d, segs, CX, 146)
+        segs.append((" %d" % cnt, SANS_B(11), RED))
+    seg_line(d, segs, CX, 138)
 
-    # ---- map card (white, rounded 28, soft shadow)
-    d = soft_card(img, [M, 168, W - M, 288], radius=28)
-    draw_map(d, M + 16, 180, 584, 76)
-    text(d, 652, 178, "Where it happened", SANS_B(11), fill=INK)
+    # ---- map card
+    d = soft_card(img, [M, 158, W - M, 282], radius=24)
+    draw_map(d, M + 16, 170, 584, 88)
+    text(d, 652, 166, "Where it happened", SANS_B(11), fill=INK)
     for i, (n, name, lon, lat, dx, dy) in enumerate(PINS):
         col = 0 if i < 6 else 1
         row = i if i < 6 else i - 6
         lx = 652 + col * 168
-        ly = 196 + row * 11
-        d.ellipse([lx, ly + 1, lx + 9, ly + 10], fill=BLUE)
+        ly = 184 + row * 12
+        d.ellipse([lx, ly + 1, lx + 9, ly + 10], fill=RED)
         text(d, lx + 4, ly - 1, str(n), SANS_B(7), fill=(255, 255, 255), anchor="ma")
         text(d, lx + 14, ly, name, SANS(10), fill=BODY)
-    # timeline: one row, time in blue, item in dark grey
     tx = M + 16
     for part, item in TIMELINE:
-        text(d, tx, 268, part, SANS_B(9), fill=BLUE)
+        text(d, tx, 264, part, SANS_B(9), fill=RED)
         tw = d.textlength(part, font=SANS_B(9))
-        text(d, tx + tw + 6, 268, item, SANS(9), fill=BODY)
+        text(d, tx + tw + 6, 264, item, SANS(9), fill=BODY)
         tx += tw + 6 + d.textlength(item, font=SANS(9)) + 16
 
-    # ---- hero lead (lead 1, full width)
+    # ---- hero lead (lead 1, full width) with a real scene tile
     n, region, place, head, deck, src, kind = LEADS[0]
-    d = soft_card(img, [M, 300, W - M, 398], radius=28)
-    text(d, M + 24, 314, "%d  \u00b7  %s \u2014 %s" % (n, region, place.upper()),
-         SANS_B(10), fill=BLUE)
-    text(d, M + 24, 330, head, SANS_B(21), fill=INK)
-    lines = wrap(d, deck, SANS(12), 600)
-    yy = 360
+    d = soft_card(img, [M, 294, W - M, 390], radius=24)
+    text(d, M + 24, 306, "%d  \u00b7  %s \u2014 %s" % (n, region, place.upper()),
+         SANS_B(10), fill=RED)
+    text(d, M + 24, 322, head, SANS_B(23), fill=INK)
+    lines = wrap(d, deck, SANS(13), 600)
+    yy = 356
     for ln in lines[:2]:
-        text(d, M + 24, yy, ln, SANS(12), fill=BODY)
-        yy += 15
-    illust(d, (W - M - 272, 312, W - M - 24, 386), kind)
+        text(d, M + 24, yy, ln, SANS(13), fill=BODY)
+        yy += 16
+    scene(d, (W - M - 312, 306, W - M - 24, 378), kind)
 
-    # ---- leads 2-3, two half-width cards
+    # ---- leads 2-3: scene band on top, headline + one-line deck
     lead_w = (CW - 12) // 2
     for i, (n, region, place, head, deck, src, kind) in enumerate(LEADS[1:]):
         x = M + i * (lead_w + 12)
         cw = lead_w
-        d = soft_card(img, [x, 410, x + cw, 498], radius=28)
-        illust(d, (x + 14, 426, x + 70, 482), kind)
-        tx0 = x + 84
-        text(d, tx0, 422, "%d  \u00b7  %s \u2014 %s" % (n, region, place.upper()),
-             SANS_B(9), fill=BLUE)
-        lines = wrap(d, head, SANS_B(15), cw - 98)
-        yy = 436
-        for ln in lines[:2]:
-            text(d, tx0, yy, ln, SANS_B(15), fill=INK)
-            yy += 18
-        text(d, tx0, 474, trunc(d, deck, SANS(10), cw - 98), SANS(10), fill=GREY)
+        d = soft_card(img, [x, 402, x + cw, 502], radius=24)
+        band_fill = {"jet": (186, 214, 235), "mine": (240, 225, 190),
+                     "tunnel": (33, 39, 56)}[kind]
+        top_band(d, [x, 402, x + cw, 446], band_fill, radius=24)
+        scene(d, (x + 8, 406, x + cw - 8, 442), kind)
+        text(d, x + 16, 454, "%d  \u00b7  %s \u2014 %s" % (n, region, place.upper()),
+             SANS_B(9), fill=RED)
+        text(d, x + 16, 468, trunc(d, head, SANS_B(15), cw - 32),
+             SANS_B(15), fill=INK)
+        text(d, x + 16, 488, trunc(d, deck, SANS(10), cw - 32),
+             SANS(10), fill=GREY)
 
-    # ---- secondary: section label + 2 rows x 4 cards
-    text(d, M, 512, "Top stories", SANS_B(13), fill=INK)
+    # ---- secondary: section label + 2 rows x 4 cards, region colour strip
+    text(d, M, 516, "Top stories", SANS_B(13), fill=INK)
     for i, (n, region, place, head, deck, kind) in enumerate(SECONDARY):
         col, row = i % 4, i // 4
         x = M + col * (229 + 12)
-        y = 530 + row * 86
-        cw, ch = 229, 80
+        y = 532 + row * 88
+        cw, ch = 229, 82
         d = soft_card(img, [x, y, x + cw, y + ch], radius=20)
-        text(d, x + 12, y + 9, "%d" % n, SANS_B(9), fill=BLUE)
-        text(d, x + 26, y + 9, "%s \u2014 %s" % (region, place.upper()),
+        rc = REGION_COLOR[region]
+        d.rectangle([x + 20, y, x + cw - 20, y + 4], fill=rc)
+        text(d, x + 12, y + 12, "%d" % n, SANS_B(9), fill=RED)
+        text(d, x + 26, y + 12, "%s \u2014 %s" % (region, place.upper()),
              SANS_B(8), fill=GREY)
-        lines = wrap(d, head, SANS_B(12), cw - 24)
-        yy = y + 23
+        lines = wrap(d, head, SANS_B(13), cw - 24)
+        yy = y + 26
         for ln in lines[:2]:
-            text(d, x + 12, yy, ln, SANS_B(12), fill=INK)
-            yy += 14
+            text(d, x + 12, yy, ln, SANS_B(13), fill=INK)
+            yy += 15
         lines = wrap(d, deck, SANS(10), cw - 24)
-        yy = y + 53
+        yy = y + 58
         for ln in lines[:2]:
             text(d, x + 12, yy, ln, SANS(10), fill=GREY)
             yy += 11
 
-    # ---- briefs: section label + 3 columns, 10 rows
-    text(d, M, 704, "More news", SANS_B(13), fill=INK)
-    text(d, W - M, 706, "29 more stories, all 5 Dec 2026", SANS(10), fill=GREY, anchor="ra")
+    # ---- briefs: 3 columns, 11px ink, single line, red numbers
+    text(d, M, 716, "More news", SANS_B(13), fill=INK)
+    text(d, W - M, 718, "29 more stories, all 5 Dec 2026", SANS(10), fill=GREY, anchor="ra")
     cols = [BRIEFS[0:10], BRIEFS[10:20], BRIEFS[20:29]]
     col_w = (CW - 2 * 14) // 3
     for ci, col in enumerate(cols):
         x = M + ci * (col_w + 14)
-        yy = 724
+        yy = 734
         for (n, place, head) in col:
             full = "%s \u2014 %s" % (place, head)
-            lines = wrap(d, full, SANS(10), col_w - 24)
-            text(d, x, yy, "%d." % n, SANS_B(10), fill=BLUE)
-            ly = yy
-            for ln in lines[:2]:
-                text(d, x + 24, ly, ln, SANS(10), fill=BODY)
-                ly += 12
-            yy += 23
+            text(d, x, yy, "%d." % n, SANS_B(11), fill=RED)
+            text(d, x + 26, yy, trunc(d, full, SANS(11), col_w - 26),
+                 SANS(11), fill=BODY)
+            yy += 22
 
-    # ---- date check: soft blue tint card, no hard border
-    d.rounded_rectangle([M, 962, W - M, 988], radius=13, fill=TINT_BLUE + (255,))
+    # ---- date check + footer
+    d.rounded_rectangle([M, 956, W - M, 982], radius=13, fill=TINT + (255,))
     dc = ("Date check \u2014 Every story above appeared in a 5 Dec 2026 roundup.  "
           "Left out: Ethiopia parliament vote (3 Dec); Miami Heat 125\u2013121 Wizards (3 Dec).")
-    centre(d, CX, 971, trunc(d, dc, SANS(10), CW - 32), SANS(10), fill=BODY)
-
-    # ---- footer
-    centre(d, CX, 996,
+    centre(d, CX, 965, trunc(d, dc, SANS(10), CW - 32), SANS(10), fill=BODY)
+    centre(d, CX, 990,
            "Sources: One Turn 5 Dec 2026 \u00b7 Horizon 5 Dec 2026 \u00b7 WION live 5 Dec 2026 \u00b7 Reuters \u00b7 AP \u00b7 BBC \u00b7 CCTV \u00b7 IANS \u00b7 Full list: SOURCES.md",
            SANS(9), fill=GREY)
-    centre(d, CX, 1008,
+    centre(d, CX, 1003,
            "Map outlines are coarse and stylised, not to scale. Illustrations drawn in code. 40 stories, all dated 5 Dec 2026.",
            SANS(9), fill=GREY)
     return img.convert("RGB")
